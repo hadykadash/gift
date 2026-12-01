@@ -1,0 +1,1241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>A Little Surprise for Yara ✨</title>
+
+  <!-- Google Fonts: Elegant English Serif + Clean Egyptian Arabic Font (Tajawal) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Plus+Jakarta+Sans:wght@400;500;600&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet" />
+
+  <style>
+    /* ==========================================================================
+       1. CSS VARIABLES & THEME CONFIGURATION
+       ========================================================================== */
+    :root {
+      --bg-grad-1: #16132b;
+      --bg-grad-2: #241b44;
+      --bg-grad-3: #1b2849;
+      --surface-glass: rgba(255, 255, 255, 0.08);
+      --surface-border: rgba(214, 198, 255, 0.24);
+      --text-primary: #f7f4ff;
+      --text-secondary: #cbbfe6;
+      --accent-purple: #b794f4;
+      --accent-blue: #7cc4fa;
+      --accent-glow: rgba(183, 148, 244, 0.45);
+
+      --cake-sponge-top: #f8e8f8;
+      --cake-sponge-mid: #e6c6f5;
+      --cake-sponge-bot: #cfa2ed;
+      --cake-frosting: #ffffff;
+      --cake-drip: #f3e6ff;
+      --plate-color: rgba(255, 255, 255, 0.18);
+
+      --font-display: 'Cormorant Garamond', Georgia, serif;
+      --font-ui: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-arabic: 'Tajawal', sans-serif;
+    }
+
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg-grad-1: #231d42;
+        --bg-grad-2: #342763;
+        --bg-grad-3: #253866;
+        --surface-glass: rgba(255, 255, 255, 0.11);
+        --surface-border: rgba(255, 255, 255, 0.3);
+      }
+    }
+
+    /* ==========================================================================
+       2. RESET & BASE LAYOUT (MOBILE-FIRST & SAFE-AREA FRIENDLY)
+       ========================================================================== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html {
+      width: 100%;
+      overflow-x: hidden;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      width: 100%;
+      min-height: 100vh;
+      min-height: 100svh;
+      overflow-x: hidden;
+      font-family: var(--font-ui);
+      color: var(--text-primary);
+      background: linear-gradient(135deg, var(--bg-grad-1) 0%, var(--bg-grad-2) 50%, var(--bg-grad-3) 100%);
+      background-size: 200% 200%;
+      animation: gradientShift 18s ease infinite;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    @keyframes gradientShift {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+
+    .app-wrapper {
+      position: relative;
+      width: 100%;
+      min-height: 100vh;
+      min-height: 100svh;
+      padding: calc(64px + env(safe-area-inset-top)) 16px calc(32px + env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .app-wrapper.reading-mode {
+      justify-content: flex-start;
+      padding-top: calc(58px + env(safe-area-inset-top));
+    }
+
+    /* ==========================================================================
+       3. AMBIENT FLOATING PARTICLES & CANVAS
+       ========================================================================== */
+    #ambient-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 1;
+      transition: opacity 1.2s ease;
+    }
+
+    .floater {
+      position: absolute;
+      bottom: -30px;
+      opacity: 0;
+      color: var(--accent-purple);
+      filter: drop-shadow(0 0 6px var(--accent-glow));
+      animation: floatUp linear infinite;
+      user-select: none;
+    }
+
+    @keyframes floatUp {
+      0% { transform: translateY(0) scale(0.8) rotate(0deg); opacity: 0; }
+      15% { opacity: 0.55; }
+      85% { opacity: 0.45; }
+      100% { transform: translateY(-108vh) scale(1.15) rotate(25deg); opacity: 0; }
+    }
+
+    #celebration-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 25;
+    }
+
+    #blackout-curtain {
+      position: fixed;
+      inset: 0;
+      background-color: #05040a;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 10;
+      transition: opacity 1.2s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    #blackout-curtain.active {
+      opacity: 1;
+    }
+
+    /* ==========================================================================
+       4. TOP CONTROLS (AUDIO TOGGLE)
+       ========================================================================== */
+    .music-toggle {
+      position: fixed;
+      top: calc(14px + env(safe-area-inset-top));
+      right: 16px;
+      z-index: 30;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 13px;
+      border-radius: 999px;
+      background: rgba(22, 19, 43, 0.65);
+      border: 1px solid var(--surface-border);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      color: var(--text-secondary);
+      font-family: var(--font-ui);
+      font-size: 0.8rem;
+      font-weight: 500;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: all 0.3s ease;
+    }
+
+    .music-toggle:hover {
+      color: var(--text-primary);
+      border-color: var(--accent-purple);
+      box-shadow: 0 0 18px rgba(183, 148, 244, 0.25);
+    }
+
+    .music-bars {
+      display: inline-flex;
+      align-items: flex-end;
+      gap: 2px;
+      height: 12px;
+    }
+
+    .music-bars span {
+      width: 2.5px;
+      height: 4px;
+      background: var(--accent-blue);
+      border-radius: 2px;
+      transition: height 0.2s ease;
+    }
+
+    .music-toggle.playing .music-bars span {
+      animation: soundWave 0.9s ease-in-out infinite alternate;
+    }
+    .music-toggle.playing .music-bars span:nth-child(2) { animation-delay: 0.2s; }
+    .music-toggle.playing .music-bars span:nth-child(3) { animation-delay: 0.4s; }
+
+    @keyframes soundWave {
+      0% { height: 3px; }
+      100% { height: 12px; }
+    }
+
+    /* ==========================================================================
+       5. SCENES & TRANSITIONS
+       ========================================================================== */
+    .scene {
+      position: relative;
+      z-index: 5;
+      width: 100%;
+      max-width: 600px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      transition: opacity 0.9s ease, transform 0.9s ease;
+    }
+
+    #scene-cake {
+      z-index: 15;
+    }
+
+    .scene.hidden {
+      display: none !important;
+    }
+
+    .scene.fade-in {
+      animation: sceneEnter 1.1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes sceneEnter {
+      from { opacity: 0; transform: translateY(16px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ==========================================================================
+       6. SCENE 1: START SCREEN
+       ========================================================================== */
+    .start-eyebrow {
+      font-size: 0.85rem;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--accent-blue);
+      margin-bottom: 12px;
+      opacity: 0.9;
+    }
+
+    .start-title {
+      font-family: var(--font-display);
+      font-size: clamp(2.1rem, 8vw, 3.5rem);
+      font-weight: 500;
+      line-height: 1.18;
+      color: var(--text-primary);
+      margin-bottom: 32px;
+      padding: 0 8px;
+      text-shadow: 0 4px 24px rgba(183, 148, 244, 0.3);
+    }
+
+    .glow-btn {
+      position: relative;
+      min-width: 168px;
+      min-height: 52px;
+      padding: 15px 44px;
+      font-family: var(--font-ui);
+      font-size: 1.05rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      color: #140f26;
+      background: linear-gradient(135deg, #d8b4fe 0%, #93c5fd 100%);
+      border: none;
+      border-radius: 999px;
+      cursor: pointer;
+      touch-action: manipulation;
+      box-shadow: 0 0 28px rgba(183, 148, 244, 0.55), 0 8px 20px rgba(0, 0, 0, 0.25);
+      transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.25s ease;
+    }
+
+    .glow-btn:hover {
+      transform: translateY(-2px) scale(1.03);
+      box-shadow: 0 0 40px rgba(183, 148, 244, 0.8), 0 12px 26px rgba(0, 0, 0, 0.3);
+    }
+
+    .glow-btn:active {
+      transform: scale(0.96);
+    }
+
+    /* ==========================================================================
+       7. SCENE 2 & 3: BIRTHDAY CAKE & 7 FLICKERING CANDLES
+       ========================================================================== */
+    .cake-stage {
+      position: relative;
+      z-index: 15;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      width: 100%;
+    }
+
+    .birthday-heading {
+      font-family: var(--font-display);
+      font-size: clamp(1.85rem, 6.8vw, 2.9rem);
+      font-weight: 600;
+      line-height: 1.2;
+      background: linear-gradient(135deg, #f3e8ff 15%, #bae6fd 85%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 6px;
+      opacity: 0;
+      transform: translateY(10px);
+      transition: opacity 1s ease, transform 1s ease;
+    }
+
+    .birthday-heading.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .cake-container {
+      position: relative;
+      width: min(260px, 78vw);
+      height: 205px;
+      margin: 6px auto 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      transition: transform 0.8s cubic-bezier(0.22, 1, 0.36, 1), height 0.8s ease, margin 0.8s ease;
+    }
+
+    .cake-container.compact {
+      transform: scale(0.76);
+      height: 162px;
+      margin-top: -6px;
+      margin-bottom: 4px;
+    }
+
+    .candle-ambient-aura {
+      position: absolute;
+      top: 12px;
+      width: 210px;
+      height: 110px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255, 204, 112, 0.35) 0%, rgba(183, 148, 244, 0.1) 55%, transparent 75%);
+      pointer-events: none;
+      transition: opacity 0.8s ease;
+    }
+
+    .candles-row {
+      position: relative;
+      z-index: 5;
+      display: flex;
+      justify-content: center;
+      align-items: flex-end;
+      gap: 15px;
+      margin-bottom: -4px;
+    }
+
+    .candle {
+      position: relative;
+      width: 10px;
+      height: 44px;
+      border-radius: 5px 5px 2px 2px;
+      background: repeating-linear-gradient(
+        -45deg,
+        #fff5f9,
+        #fff5f9 5px,
+        #c4b5fd 5px,
+        #c4b5fd 10px
+      );
+      box-shadow: inset -2px 0 4px rgba(0, 0, 0, 0.12);
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .candle:nth-child(1), .candle:nth-child(7) { height: 38px; }
+    .candle:nth-child(2), .candle:nth-child(6) { height: 42px; }
+    .candle:nth-child(3), .candle:nth-child(5) { height: 45px; }
+    .candle:nth-child(4) { height: 48px; }
+
+    .candle::before {
+      content: '';
+      position: absolute;
+      top: -6px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 2px;
+      height: 6px;
+      background: #3b2f4a;
+      border-radius: 2px;
+    }
+
+    .flame-hitarea {
+      position: absolute;
+      top: -38px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 36px;
+      height: 42px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .flame {
+      width: 13px;
+      height: 21px;
+      background: radial-gradient(ellipse at bottom, #ffffff 10%, #fde047 45%, #fb923c 85%, rgba(249, 115, 22, 0) 100%);
+      border-radius: 50% 50% 50% 50% / 65% 65% 35% 35%;
+      box-shadow: 0 0 12px #fde047, 0 0 24px rgba(251, 146, 60, 0.75);
+      transform-origin: bottom center;
+      animation: flicker 1.1s ease-in-out infinite alternate;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    .candle:nth-child(even) .flame {
+      animation-duration: 0.92s;
+      animation-delay: 0.2s;
+    }
+
+    .candle:nth-child(3n) .flame {
+      animation-duration: 1.25s;
+      animation-delay: 0.35s;
+    }
+
+    @keyframes flicker {
+      0% { transform: scale(1) rotate(-2deg); opacity: 0.95; }
+      35% { transform: scale(1.06, 0.96) rotate(2.5deg); opacity: 1; }
+      70% { transform: scale(0.95, 1.05) rotate(-1.5deg); opacity: 0.92; }
+      100% { transform: scale(1.03, 0.98) rotate(1.5deg); opacity: 1; }
+    }
+
+    .candle.blown .flame {
+      opacity: 0;
+      transform: scale(0.2) translateY(-6px);
+      animation: none;
+      pointer-events: none;
+    }
+
+    .smoke {
+      position: absolute;
+      top: -22px;
+      left: 50%;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: rgba(226, 232, 240, 0.65);
+      filter: blur(3px);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .candle.blown .smoke {
+      animation: smokeRise 1.5s ease-out forwards;
+    }
+
+    @keyframes smokeRise {
+      0% { opacity: 0.75; transform: translate(-50%, 0) scale(0.7); }
+      50% { opacity: 0.45; transform: translate(-30%, -18px) scale(1.5); }
+      100% { opacity: 0; transform: translate(-65%, -38px) scale(2.3); }
+    }
+
+    .cake-top-tier {
+      position: relative;
+      width: 176px;
+      height: 54px;
+      background: linear-gradient(180deg, var(--cake-sponge-top) 0%, var(--cake-sponge-mid) 100%);
+      border-radius: 16px 16px 8px 8px;
+      box-shadow: inset 0 -6px 12px rgba(139, 92, 246, 0.18);
+      z-index: 4;
+    }
+
+    .cake-top-tier::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 18px;
+      background: var(--cake-frosting);
+      border-radius: 16px 16px 10px 10px;
+      box-shadow: 0 3px 6px rgba(109, 40, 217, 0.12);
+    }
+
+    .cake-bottom-tier {
+      position: relative;
+      width: 224px;
+      height: 66px;
+      margin-top: -4px;
+      background: linear-gradient(180deg, var(--cake-sponge-mid) 0%, var(--cake-sponge-bot) 100%);
+      border-radius: 14px 14px 16px 16px;
+      box-shadow: inset 0 -8px 16px rgba(91, 33, 182, 0.25), 0 10px 24px rgba(0, 0, 0, 0.35);
+      z-index: 3;
+    }
+
+    .cake-bottom-tier::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 16px;
+      background: var(--cake-drip);
+      border-radius: 14px 14px 12px 12px;
+    }
+
+    .cake-pearls {
+      position: absolute;
+      bottom: 8px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      justify-content: space-around;
+    }
+
+    .cake-pearls span {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.75);
+    }
+
+    .cake-plate {
+      width: 256px;
+      height: 12px;
+      margin-top: -2px;
+      background: linear-gradient(90deg, transparent, var(--plate-color), transparent);
+      border-radius: 50%;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+    }
+
+    .candle-controls {
+      margin-top: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      transition: opacity 0.5s ease;
+    }
+
+    .candle-controls.hidden {
+      display: none !important;
+    }
+
+    .instruction-text {
+      font-size: 1.05rem;
+      color: var(--text-secondary);
+      letter-spacing: 0.02em;
+    }
+
+    .sub-hint {
+      font-size: 0.82rem;
+      line-height: 1.45;
+      color: rgba(203, 191, 230, 0.7);
+      max-width: 290px;
+    }
+
+    .secondary-btn {
+      min-width: 132px;
+      min-height: 44px;
+      padding: 11px 30px;
+      font-family: var(--font-ui);
+      font-size: 0.95rem;
+      font-weight: 500;
+      color: var(--text-primary);
+      background: rgba(183, 148, 244, 0.18);
+      border: 1px solid rgba(183, 148, 244, 0.45);
+      border-radius: 999px;
+      cursor: pointer;
+      touch-action: manipulation;
+      backdrop-filter: blur(8px);
+      transition: all 0.25s ease;
+    }
+
+    .secondary-btn:hover {
+      background: rgba(183, 148, 244, 0.3);
+      border-color: var(--accent-purple);
+      transform: translateY(-1px);
+    }
+
+    .secondary-btn:active {
+      transform: scale(0.97);
+    }
+
+    /* ==========================================================================
+       8. SCENE 4: ARABIC MESSAGE CARD (MOBILE-OPTIMIZED)
+       ========================================================================== */
+    #message-wrapper {
+      width: 100%;
+    }
+
+    #message-wrapper.hidden {
+      display: none !important;
+    }
+
+    .message-card {
+      width: 100%;
+      margin-top: 4px;
+      padding: 22px 18px;
+      background: var(--surface-glass);
+      border: 1px solid var(--surface-border);
+      border-radius: 22px;
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: 0 18px 44px rgba(9, 7, 20, 0.45);
+      text-align: right;
+      direction: rtl;
+      cursor: pointer;
+      transition: border-color 0.3s ease;
+    }
+
+    @media (min-width: 600px) {
+      .message-card {
+        padding: 32px 34px;
+        border-radius: 24px;
+      }
+    }
+
+    .arabic-message {
+      font-family: var(--font-arabic);
+      font-size: clamp(1.03rem, 4.1vw, 1.2rem);
+      line-height: 1.92;
+      font-weight: 400;
+      color: var(--text-primary);
+      word-wrap: break-word;
+      overflow-wrap: break-word;
+    }
+
+    .arabic-message p {
+      margin-bottom: 15px;
+    }
+
+    .arabic-message p:first-child {
+      font-size: clamp(1.3rem, 5.2vw, 1.55rem);
+      font-weight: 700;
+      color: #e9d5ff;
+      margin-bottom: 14px;
+    }
+
+    .arabic-message p:last-child {
+      font-weight: 600;
+      color: #f3e8ff;
+      margin-bottom: 0;
+    }
+
+    .typing-cursor {
+      display: inline-block;
+      width: 2px;
+      height: 1.1em;
+      background-color: var(--accent-blue);
+      margin-right: 4px;
+      vertical-align: middle;
+      animation: blinkCursor 0.8s steps(2) infinite;
+    }
+
+    @keyframes blinkCursor {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0; }
+    }
+
+    .tap-skip-hint {
+      margin-top: 10px;
+      font-size: 0.78rem;
+      color: rgba(203, 191, 230, 0.6);
+      transition: opacity 0.4s ease;
+    }
+
+    .replay-btn {
+      margin-top: 16px;
+      margin-bottom: 12px;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(8px);
+      transition: opacity 0.6s ease, transform 0.6s ease, background 0.25s ease;
+    }
+
+    .replay-btn.visible {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(0);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Ambient Floating Sparkles & Stars -->
+  <div id="ambient-layer" aria-hidden="true"></div>
+
+  <!-- Pure Black Transition Curtain -->
+  <div id="blackout-curtain" aria-hidden="true"></div>
+
+  <!-- Confetti / Stars Celebration Canvas -->
+  <canvas id="celebration-canvas" aria-hidden="true"></canvas>
+
+  <!-- Background Music Toggle (Never Autoplays) -->
+  <button id="music-btn" class="music-toggle" type="button" aria-label="Toggle background music">
+    <span class="music-bars" aria-hidden="true">
+      <span></span><span></span><span></span>
+    </span>
+    <span id="music-label">Music: Off</span>
+  </button>
+
+  <main id="app-wrapper" class="app-wrapper">
+
+    <!-- ======================================================================
+         SCENE 1: START SCREEN
+         ====================================================================== -->
+    <section id="scene-start" class="scene fade-in">
+      <p class="start-eyebrow">For Yara</p>
+      <h1 class="start-title">A little surprise for you</h1>
+      <button id="ready-btn" class="glow-btn" type="button">Ready</button>
+    </section>
+
+    <!-- ======================================================================
+         SCENES 2, 3 & 4: CAKE, CANDLES & MESSAGE STAGE
+         ====================================================================== -->
+    <section id="scene-cake" class="scene hidden">
+      <div class="cake-stage">
+        <h2 id="birthday-heading" class="birthday-heading">Happy Birthday, Yara</h2>
+
+        <div id="cake-container" class="cake-container">
+          <div id="candle-aura" class="candle-ambient-aura"></div>
+
+          <!-- 7 Lit Candles -->
+          <div id="candles-row" class="candles-row" role="group" aria-label="7 birthday candles">
+            <div class="candle" data-index="0" title="Tap to blow out">
+              <div class="smoke"></div>
+              <div class="flame-hitarea"><div class="flame"></div></div>
+            </div>
+            <div class="candle" data-index="1" title="Tap to blow out">
+              <div class="smoke"></div>
+              <div class="flame-hitarea"><div class="flame"></div></div>
+            </div>
+            <div class="candle" data-index="2" title="Tap to blow out">
+              <div class="smoke"></div>
+              <div class="flame-hitarea"><div class="flame"></div></div>
+            </div>
+            <div class="candle" data-index="3" title="Tap to blow out">
+              <div class="smoke"></div>
+              <div class="flame-hitarea"><div class="flame"></div></div>
+            </div>
+            <div class="candle" data-index="4" title="Tap to blow out">
+              <div class="smoke"></div>
+              <div class="flame-hitarea"><div class="flame"></div></div>
+            </div>
+            <div class="candle" data-index="5" title="Tap to blow out">
+              <div class="smoke"></div>
+              <div class="flame-hitarea"><div class="flame"></div></div>
+            </div>
+            <div class="candle" data-index="6" title="Tap to blow out">
+              <div class="smoke"></div>
+              <div class="flame-hitarea"><div class="flame"></div></div>
+            </div>
+          </div>
+
+          <!-- Cake Tiers -->
+          <div class="cake-top-tier"></div>
+          <div class="cake-bottom-tier">
+            <div class="cake-pearls">
+              <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+            </div>
+          </div>
+          <div class="cake-plate"></div>
+        </div>
+
+        <!-- Step 3: Blow Controls -->
+        <div id="candle-controls" class="candle-controls">
+          <p class="instruction-text">Blow out the candles</p>
+          <button id="blow-btn" class="secondary-btn" type="button">Blow</button>
+          <p id="mic-hint" class="sub-hint">Tap each flame, press Blow, or blow into your mic</p>
+        </div>
+
+        <!-- Step 4: Egyptian Arabic Message -->
+        <div id="message-wrapper" class="hidden">
+          <div id="message-card" class="message-card" title="Tap to reveal full message">
+            <div id="arabic-output" class="arabic-message" dir="rtl" lang="ar"></div>
+          </div>
+          <p id="tap-skip-hint" class="tap-skip-hint">Tap card to reveal instantly</p>
+          <button id="replay-btn" class="secondary-btn replay-btn" type="button">Read it again</button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    /* ==========================================================================
+       1. CONFIGURATION & PERSONALIZED EGYPTIAN ARABIC MESSAGE FOR YARA
+       ========================================================================== */
+    const MESSAGE_PARAGRAPHS = [
+      "يارا ✨",
+      "يارورتي حبيبتي، كل سنة وأنتي طيبة يا بت، كل سنة وأنتي أحلى بنت في الدنيا كلها. النهاردة يوم تحفة فشخ بالنسبالي علشان اتولدت فيه أكتر واحدة بحبها وقريبة مني، وأتمنى أكمل معاها العمر كله؛ واحدة وجودها فارق معايا وبقت جزء من يومي.",
+      "ممكن مش بعرف أوصفلك قد إيه أنا مبسوط إن اليوم ده جه، أو قد إيه أنا بكون مبسوط وأنا جنبك، وعارف إنك ساعات بتضايقي مني، بس بجد أنا بحبك أوي يا يارا وعمري ما هعرف أحب حد نفس الحب اللي حبتهولك. حرفياً نفسي أخليكي تحسي إنك مميزة وغالية لأنك فعلاً كده، وتستاهلي كل الحب والفرحة اللي في الدنيا.",
+      "عارفة يا يارا أنتي النهاردة بتكملي 18 سنة، ودي أحلى 18 سنة شوفتها بجد، وأتمنى أفضل معاكي لحد ما تكملي التسعين كده وبعدين كفاية عليكي كده 😂💜 والسنة دي مختلفة عن كل السنين اللي فاتت؛ عشنا فيها حاجات كتير الحلوة والوحشة وفضلنا سوا، وعايز نفضل كده علطول ومفيش حاجة تفرقنا.",
+      "كل لما أبص في عينك بكون مبسوط أوي إني معاكي، بجد متعرفيش غلاتك عندي عاملة إزاي يا يارا. عايزك تعرفي إنك تستاهلي كل حاجة حلوة في الدنيا، وإحنا كده بقالنا 153 يوم مع بعض؛ أحلى أيام حياتي علشان أنتي بس كنتي جنبي فيهم، أنتي اللي حلّيتيهم يا يارا بوجودك جنبي.",
+      "ويمكن بالنسبة لناس تانية ده مجرد رقم، لكن بالنسبالي الرقم ده وراه كلام وضحك ومواقف وذكريات ولحظات عمري ما هنساها. 153 يوم اتعرفت فيهم على تفاصيل أكتر فيكي وعلى حياتك، وبقيت جزء منها زي ما أنتي بقيتي جزء من حياتي. عايز نفضل كل سنة نحتفل بعيد ميلادك وأقولك وأفكرك قد إيه أنتي غالية عندي.",
+      "أنا مش عايز أقولك كلام كبير وخلاص، أنا عايزك تعرفي إن وجودك نفسه حاجة مقدرش أستغني عنها، علشان بحب أتكلم معاكي وبحبك، وبحب تفاصيلك وبحب أحكيلك تفاصيل يومي، ومتعرفيش قد إيه بكون مبسوط وأنا بتكلم معاكي حتى لو برخم عليكي ومفيش موضوع نتكلم فيه.",
+      "أنا بجد بحب فيكي تفاصيل كتير ممكن مش بقولها كلها، وممكن ساعات بتعدي من غير ما تاخدي بالك، بس أنا فعلاً بحب طريقتك وكلامك وضحكتك وعينيكي. عايز أشوفك بتكبري وتنجحي وتحققي كل اللي نفسك فيه، وأنا هفضل أشجعك وأفرحلك من قلبي لما تحققي أي حاجة كنتي عايزاها.",
+      "حاسس إني رغيت ياما بس بجد مهما قلت عمري ما هعرف أعبّرلك عن حبي، فكل سنة وأنتي حبيبتي ومعايا، وشكراً أوي على الـ153 يوم اللي فاتوا على كل تفصيلة حلوة وكل ضحكة وكل لحظة خلتني أكون مبسوط، ويا رب اللي جاي يكون أجمل بكتير ونفضل سوا ونكون كل سنة أقرب من السنة اللي قبلها.",
+      "بحبك يا يارا ويا رب أشوفك دايماً مبسوطة لأن فرحتك تستاهل الدنيا كلها، وكل سنة وأنتي أجمل معرفة مع إنها كانت في امتحان الكيمياء، بس أنتي أحلى حكاية وأغلى حد في الدنيا كلها 🌟🌸"
+    ];
+
+    /* ==========================================================================
+       2. DOM REFERENCES & STATE
+       ========================================================================== */
+    const appWrapper = document.getElementById('app-wrapper');
+    const ambientLayer = document.getElementById('ambient-layer');
+    const blackoutCurtain = document.getElementById('blackout-curtain');
+    const sceneStart = document.getElementById('scene-start');
+    const sceneCake = document.getElementById('scene-cake');
+    const readyBtn = document.getElementById('ready-btn');
+    const candles = Array.from(document.querySelectorAll('.candle'));
+    const candleAura = document.getElementById('candle-aura');
+    const candleControls = document.getElementById('candle-controls');
+    const blowBtn = document.getElementById('blow-btn');
+    const micHint = document.getElementById('mic-hint');
+    const cakeContainer = document.getElementById('cake-container');
+    const birthdayHeading = document.getElementById('birthday-heading');
+    const messageWrapper = document.getElementById('message-wrapper');
+    const messageCard = document.getElementById('message-card');
+    const arabicOutput = document.getElementById('arabic-output');
+    const tapSkipHint = document.getElementById('tap-skip-hint');
+    const replayBtn = document.getElementById('replay-btn');
+    const musicBtn = document.getElementById('music-btn');
+    const musicLabel = document.getElementById('music-label');
+
+    let candlesOutCount = 0;
+    let allCandlesOut = false;
+    let micStream = null;
+    let micCheckRaf = null;
+
+    let typingTimer = null;
+    let isTyping = false;
+    let currentParaIdx = 0;
+    let currentCharIdx = 0;
+
+    /* ==========================================================================
+       3. AMBIENT FLOATING STARS & SPARKLES
+       ========================================================================== */
+    function initAmbientFloaters() {
+      const symbols = ['✦', '✧', '⋆', '✵', '✶'];
+      const count = 18;
+
+      for (let i = 0; i < count; i++) {
+        const el = document.createElement('span');
+        el.className = 'floater';
+        el.textContent = symbols[i % symbols.length];
+        el.style.left = `${Math.random() * 100}%`;
+        el.style.fontSize = `${12 + Math.random() * 13}px`;
+        el.style.animationDuration = `${11 + Math.random() * 12}s`;
+        el.style.animationDelay = `${-Math.random() * 18}s`;
+        el.style.color = i % 2 === 0 ? 'var(--accent-purple)' : 'var(--accent-blue)';
+        ambientLayer.appendChild(el);
+      }
+    }
+
+    /* ==========================================================================
+       4. BACKGROUND MUSIC BOX (WEB AUDIO SYNTHESIZER)
+       ========================================================================== */
+    let audioCtx = null;
+    let synthPlaying = false;
+    let synthTimer = null;
+
+    function getAudioContext() {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) return null;
+      if (!audioCtx) {
+        audioCtx = new AudioContextClass();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    function startGentleMusicBox() {
+      const ctx = getAudioContext();
+      if (!ctx) return;
+
+      const notes = [261.63, 329.63, 392.00, 493.88, 392.00, 329.63, 293.66, 349.23, 440.00, 523.25];
+      let step = 0;
+
+      const playNote = () => {
+        if (!synthPlaying) return;
+        const activeCtx = getAudioContext();
+        if (!activeCtx) return;
+
+        const now = activeCtx.currentTime;
+        const osc = activeCtx.createOscillator();
+        const gain = activeCtx.createGain();
+
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(notes[step % notes.length], now);
+
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(0.04, now + 0.12);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.75);
+
+        osc.connect(gain);
+        gain.connect(activeCtx.destination);
+
+        osc.start(now);
+        osc.stop(now + 1.8);
+        step++;
+      };
+
+      synthPlaying = true;
+      playNote();
+      clearInterval(synthTimer);
+      synthTimer = setInterval(playNote, 900);
+    }
+
+    function stopGentleMusicBox() {
+      synthPlaying = false;
+      clearInterval(synthTimer);
+      synthTimer = null;
+    }
+
+    musicBtn.addEventListener('click', () => {
+      const isPlaying = musicBtn.classList.contains('playing');
+
+      if (!isPlaying) {
+        startGentleMusicBox();
+        musicBtn.classList.add('playing');
+        musicLabel.textContent = 'Music: On';
+      } else {
+        stopGentleMusicBox();
+        musicBtn.classList.remove('playing');
+        musicLabel.textContent = 'Music: Off';
+      }
+    });
+
+    /* ==========================================================================
+       5. EXPERIENCE FLOW: START -> DARKNESS TRANSITION -> CANDLES
+       ========================================================================== */
+    let readyTriggered = false;
+
+    readyBtn.addEventListener('click', () => {
+      if (readyTriggered) return;
+      readyTriggered = true;
+
+      blackoutCurtain.classList.add('active');
+      ambientLayer.style.opacity = '0.12';
+
+      setTimeout(() => {
+        sceneStart.classList.add('hidden');
+        sceneCake.classList.remove('hidden');
+        sceneCake.classList.add('fade-in');
+
+        initMicrophoneBlowDetection();
+      }, 1250);
+    });
+
+    /* ==========================================================================
+       6. CANDLES INTERACTION
+       ========================================================================== */
+    function extinguishCandle(candle) {
+      if (!candle || candle.classList.contains('blown')) return;
+      candle.classList.add('blown');
+      candlesOutCount++;
+
+      const remainingRatio = Math.max(0, (candles.length - candlesOutCount) / candles.length);
+      candleAura.style.opacity = remainingRatio.toFixed(2);
+
+      if (candlesOutCount >= candles.length && !allCandlesOut) {
+        allCandlesOut = true;
+        onAllCandlesBlownOut();
+      }
+    }
+
+    candles.forEach((candle) => {
+      candle.addEventListener('click', () => extinguishCandle(candle));
+    });
+
+    blowBtn.addEventListener('click', () => {
+      candles.forEach((candle, idx) => {
+        setTimeout(() => extinguishCandle(candle), idx * 95);
+      });
+    });
+
+    async function initMicrophoneBlowDetection() {
+      if (window.location.protocol === 'file:') {
+        micHint.textContent = 'Tap each flame or press Blow';
+        return;
+      }
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        micHint.textContent = 'Tap each flame or press Blow';
+        return;
+      }
+
+      try {
+        micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        const micCtx = new AudioContextClass();
+        const source = micCtx.createMediaStreamSource(micStream);
+        const analyser = micCtx.createAnalyser();
+        analyser.fftSize = 256;
+        source.connect(analyser);
+
+        const dataArray = new Uint8Array(analyser.frequencyBinCount);
+
+        const checkVolume = () => {
+          if (allCandlesOut) {
+            stopMicrophone();
+            return;
+          }
+
+          analyser.getByteFrequencyData(dataArray);
+          let sum = 0;
+          const bins = 24;
+          for (let i = 0; i < bins; i++) {
+            sum += dataArray[i];
+          }
+          const avgVolume = sum / bins;
+
+          if (avgVolume > 88) {
+            const nextLit = candles.find((c) => !c.classList.contains('blown'));
+            if (nextLit) extinguishCandle(nextLit);
+          }
+
+          micCheckRaf = requestAnimationFrame(checkVolume);
+        };
+
+        checkVolume();
+      } catch (err) {
+        micHint.textContent = 'Tap each flame or press Blow';
+      }
+    }
+
+    function stopMicrophone() {
+      if (micCheckRaf) cancelAnimationFrame(micCheckRaf);
+      if (micStream) {
+        micStream.getTracks().forEach((track) => track.stop());
+        micStream = null;
+      }
+    }
+
+    /* ==========================================================================
+       7. CELEBRATION & TRANSITION TO CAKE + ARABIC MESSAGE
+       ========================================================================== */
+    function onAllCandlesBlownOut() {
+      stopMicrophone();
+      candleControls.style.opacity = '0';
+
+      launchCelebration();
+
+      setTimeout(() => {
+        blackoutCurtain.classList.remove('active');
+        ambientLayer.style.opacity = '1';
+      }, 450);
+
+      setTimeout(() => {
+        candleControls.classList.add('hidden');
+        appWrapper.classList.add('reading-mode');
+        cakeContainer.classList.add('compact');
+        birthdayHeading.classList.add('visible');
+
+        messageWrapper.classList.remove('hidden');
+        messageWrapper.classList.add('fade-in');
+        startTypewriter();
+      }, 1350);
+    }
+
+    function launchCelebration() {
+      const canvas = document.getElementById('celebration-canvas');
+      const ctx = canvas.getContext('2d');
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+
+      const colors = ['#d8b4fe', '#93c5fd', '#f9a8d4', '#fde68a', '#c4b5fd'];
+      const particles = Array.from({ length: 75 }, () => ({
+        x: canvas.width / 2 + (Math.random() - 0.5) * 140,
+        y: canvas.height * 0.42,
+        vx: (Math.random() - 0.5) * 8,
+        vy: -Math.random() * 7 - 2,
+        size: 6 + Math.random() * 6,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        isStar: Math.random() > 0.45,
+        rotation: Math.random() * Math.PI * 2,
+        vRot: (Math.random() - 0.5) * 0.12,
+        alpha: 1
+      }));
+
+      function drawStar(cx, cy, spikes, outerRadius, innerRadius, color, alpha) {
+        let rot = (Math.PI / 2) * 3;
+        let x = cx;
+        let y = cy;
+        const step = Math.PI / spikes;
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - outerRadius);
+        for (let i = 0; i < spikes; i++) {
+          x = cx + Math.cos(rot) * outerRadius;
+          y = cy + Math.sin(rot) * outerRadius;
+          ctx.lineTo(x, y);
+          rot += step;
+
+          x = cx + Math.cos(rot) * innerRadius;
+          y = cy + Math.sin(rot) * innerRadius;
+          ctx.lineTo(x, y);
+          rot += step;
+        }
+        ctx.lineTo(cx, cy - outerRadius);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function animate() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        let activeCount = 0;
+
+        particles.forEach((p) => {
+          if (p.alpha <= 0) return;
+          activeCount++;
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += 0.12;
+          p.vx *= 0.99;
+          p.rotation += p.vRot;
+          p.alpha -= 0.0085;
+
+          if (p.isStar) {
+            drawStar(p.x, p.y, 4, p.size * 1.15, p.size * 0.45, p.color, Math.max(0, p.alpha));
+          } else {
+            ctx.save();
+            ctx.globalAlpha = Math.max(0, p.alpha);
+            ctx.translate(p.x, p.y);
+            ctx.rotate(p.rotation);
+            ctx.fillStyle = p.color;
+            ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+            ctx.restore();
+          }
+        });
+
+        if (activeCount > 0) {
+          requestAnimationFrame(animate);
+        } else {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+      }
+
+      animate();
+    }
+
+    /* ==========================================================================
+       8. EGYPTIAN ARABIC TYPEWRITER EFFECT
+       ========================================================================== */
+    function formatTextWithLineBreaks(text) {
+      return text.replace(/\n/g, '<br>');
+    }
+
+    function startTypewriter() {
+      clearTimeout(typingTimer);
+      arabicOutput.innerHTML = '';
+      currentParaIdx = 0;
+      currentCharIdx = 0;
+      isTyping = true;
+
+      replayBtn.classList.remove('visible');
+      tapSkipHint.style.opacity = '1';
+
+      typeNextCharacter();
+    }
+
+    function typeNextCharacter() {
+      if (!isTyping) return;
+
+      if (currentParaIdx >= MESSAGE_PARAGRAPHS.length) {
+        finishTypewriter();
+        return;
+      }
+
+      let pEl = arabicOutput.children[currentParaIdx];
+      if (!pEl) {
+        pEl = document.createElement('p');
+        arabicOutput.appendChild(pEl);
+      }
+
+      const fullPara = MESSAGE_PARAGRAPHS[currentParaIdx];
+
+      if (currentCharIdx < fullPara.length) {
+        currentCharIdx++;
+        const slice = formatTextWithLineBreaks(fullPara.slice(0, currentCharIdx));
+        pEl.innerHTML = `${slice}<span class="typing-cursor"></span>`;
+
+        if (currentCharIdx % 22 === 0) {
+          pEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+
+        const lastChar = fullPara[currentCharIdx - 1];
+        const delay = (lastChar === '،' || lastChar === '.' || lastChar === '؟' || lastChar === ':') ? 130 : 28;
+        typingTimer = setTimeout(typeNextCharacter, delay);
+      } else {
+        pEl.innerHTML = formatTextWithLineBreaks(fullPara);
+        currentParaIdx++;
+        currentCharIdx = 0;
+        typingTimer = setTimeout(typeNextCharacter, 460);
+      }
+    }
+
+    function finishTypewriter() {
+      isTyping = false;
+      clearTimeout(typingTimer);
+
+      arabicOutput.innerHTML = MESSAGE_PARAGRAPHS
+        .map((text) => `<p>${formatTextWithLineBreaks(text)}</p>`)
+        .join('');
+
+      tapSkipHint.style.opacity = '0';
+      replayBtn.classList.add('visible');
+    }
+
+    messageCard.addEventListener('click', () => {
+      if (isTyping) {
+        finishTypewriter();
+      }
+    });
+
+    replayBtn.addEventListener('click', () => {
+      startTypewriter();
+      birthdayHeading.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+
+    initAmbientFloaters();
+  </script>
+</body>
+</html>
